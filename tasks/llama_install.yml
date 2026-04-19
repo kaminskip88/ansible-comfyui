@@ -1,0 +1,68 @@
+---
+# Install llama-cpp-python with GGML_CUDA against a CUDA toolkit tree (see defaults).
+
+- name: Gather minimal facts for OS family (needed when play uses gather_facts false)
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - distribution
+  when: ansible_os_family is not defined
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Update apt cache for llama-cpp-python dependencies
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ comfyui_llama_cpp_apt_cache_valid_time | int }}"
+  when:
+    - ansible_os_family == 'Debian'
+    - comfyui_llama_cpp_install_apt_packages | bool
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Install apt packages for llama-cpp-python CUDA build
+  ansible.builtin.apt:
+    name: "{{ comfyui_llama_cpp_apt_packages }}"
+    state: present
+  when:
+    - ansible_os_family == 'Debian'
+    - comfyui_llama_cpp_install_apt_packages | bool
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Check for libcublas under CUDA lib64
+  ansible.builtin.stat:
+    path: "{{ comfyui_llama_cpp_cuda_libcublas_check_path }}"
+  register: _comfyui_llama_cublas_lib
+  when: comfyui_llama_cpp_assert_cuda_libs | bool
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Require CUDA libcublas when assertion enabled
+  ansible.builtin.assert:
+    that:
+      - _comfyui_llama_cublas_lib.stat.exists | default(false)
+    fail_msg: >-
+      Expected libcublas at {{ comfyui_llama_cpp_cuda_libcublas_check_path }}.
+      Adjust comfyui_cuda_home or install matching libcublas packages.
+  when:
+    - comfyui_llama_cpp_assert_cuda_libs | bool
+    - _comfyui_llama_cublas_lib is defined
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Install llama-cpp-python from git with GGML_CUDA
+  ansible.builtin.pip:
+    name: "{{ comfyui_llama_cpp_python_spec }}"
+    extra_args: "{{ comfyui_llama_cpp_pip_extra_args }}"
+    virtualenv: "{{ comfyui_pip_virtualenv if comfyui_pip_virtualenv | length > 0 else omit }}"
+  environment: "{{ comfyui_llama_cpp_build_environment }}"
+  tags:
+    - comfyui
+    - comfyui_llama

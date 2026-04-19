@@ -1,0 +1,76 @@
+---
+
+- name: Clone or update ComfyUI at pinned version
+  ansible.builtin.git:
+    repo: https://github.com/comfyanonymous/ComfyUI.git
+    dest: "{{ comfyui_dir }}"
+    version: "{{ comfyui_version }}"
+    track_submodules: false
+    update: true
+  environment:
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: safe.directory
+    GIT_CONFIG_VALUE_0: "{{ comfyui_dir }}"
+  when: comfyui_install | bool
+  tags:
+    - comfyui
+    - comfyui_install
+
+- name: Stat ComfyUI requirements.txt
+  ansible.builtin.stat:
+    path: "{{ comfyui_dir }}/requirements.txt"
+  register: comfyui_requirements_txt
+  when: comfyui_install | bool
+  tags:
+    - comfyui
+    - comfyui_install
+
+- name: Install ComfyUI Python requirements
+  ansible.builtin.pip:
+    requirements: "{{ comfyui_dir }}/requirements.txt"
+    extra_args: --no-cache-dir
+    virtualenv: "{{ comfyui_pip_virtualenv if comfyui_pip_virtualenv | length > 0 else omit }}"
+  when: comfyui_install | bool and comfyui_requirements_txt.stat.exists
+  tags:
+    - comfyui
+    - comfyui_install
+
+- name: Install llama-cpp-python (CUDA)
+  ansible.builtin.include_tasks:
+    file: llama_install.yml
+  when: comfyui_install_llama_cpp_python | bool
+  tags:
+    - comfyui
+    - comfyui_llama
+
+- name: Ensure custom_nodes directory exists
+  ansible.builtin.file:
+    path: "{{ comfyui_dir }}/custom_nodes"
+    state: directory
+    mode: "0755"
+  tags:
+    - comfyui
+    - comfyui_nodes
+
+- name: Install ComfyUI custom nodes
+  ansible.builtin.include_tasks:
+    file: custom_nodes.yml
+  with_items: "{{ comfyui_custom_node_repos }}"
+  loop_control:
+    loop_var: _node
+  vars:
+    _dir: "{{ _node.rstrip('/').split('/') | last }}"
+  tags:
+    - comfyui
+    - comfyui_nodes
+
+
+- name: Download models
+  ansible.builtin.include_tasks:
+    file: download_model.yml
+  with_items: "{{ comfyui_models }}"
+  loop_control:
+    loop_var: _model
+  tags:
+    - comfyui
+    - comfyui_models

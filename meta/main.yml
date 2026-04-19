@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  author: comfyui
+  description: Install ComfyUI, custom nodes, and download models (image.sh equivalent)
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: GenericUNIX
+      versions:
+        - all
+  galaxy_tags:
+    - comfyui
+    - ml
+    - cuda
+
+dependencies: []

@@ -1,0 +1,45 @@
+---
+
+- name: Ensure model directories exist {{ _model.subdir }}
+  ansible.builtin.file:
+    path: "{{ comfyui_dir }}/models/{{ _model.subdir }}"
+    state: directory
+    mode: "0755"
+  tags:
+    - comfyui
+    - comfyui_models
+
+- name: "Fetch model from Civitai {{ _model.filename }}"
+  ansible.builtin.get_url:
+    url: "{{ _model.url }}{{ '&token=' if '?' in _model.url else '?token=' }}{{ comfyui_civitai_token }}"
+    dest: "{{ comfyui_dir }}/models/{{ _model.subdir }}/{{ _model.filename }}"
+    mode: "0644"
+    timeout: 600
+    force: "{{ comfyui_get_url_force | bool }}"
+  when:
+    - "'civitai.' in _model.url"
+
+
+- name: "Fetch model from Hugging Face {{ _model.filename }}"
+  ansible.builtin.get_url:
+    url: "{{ _url }}"
+    dest: "{{ comfyui_dir }}/models/{{ _model.subdir }}/{{ _model.filename }}"
+    mode: "0644"
+    timeout: 600
+    headers: "{{ _headers }}"
+    force: "{{ comfyui_get_url_force | bool }}"
+  vars:
+    _url: "{{ _model.url | regex_replace('/blob/', '/resolve/') }}"
+    _headers: "{{ {'Authorization': 'Bearer ' ~ comfyui_hf_token} }}"
+  when:
+    - "'huggingface.' in _model.url  or 'hf.co' in _model.url"
+
+
+- name: "Refuse unsupported model download URL {{ _model.filename }}"
+  ansible.builtin.fail:
+    msg: >-
+      Model URL must use Hugging Face (huggingface.co or hf.co) or Civitai: {{ _model.url }}
+  when:
+    - not ('civitai.' in _model.url)
+    - not ('huggingface.' in _model.url)
+    - not ('hf.co' in _model.url)

@@ -1,0 +1,54 @@
+---
+# Defaults are intentionally minimal; define content in your playbook (see playbook-image.yml).
+#
+# comfyui_model_jobs: list of { subdir: str, entries: [ { url, filename?, checksum? } ] }
+
+comfyui_dir: "/workspace/ComfyUI"
+comfyui_version: "v0.17.0"
+comfyui_install: false
+
+comfyui_custom_node_repos: []
+comfyui_models: []
+
+comfyui_hf_token: ""
+comfyui_civitai_token: ""
+
+# Empty string = install with pip into the active interpreter (no venv).
+comfyui_pip_virtualenv: ""
+
+# If true, re-download models even when dest already exists (see ansible.builtin.get_url).
+comfyui_get_url_force: false
+
+# llama-cpp-python (optional): pip install with CMAKE_ARGS=-DGGML_CUDA=on against CUDA at comfyui_cuda_home.
+comfyui_install_llama_cpp_python: false
+# Root of the CUDA toolkit used for nvcc and libcublas (matches e.g. /usr/local/cuda-12.9).
+comfyui_cuda_home: "/usr/local/cuda-12.9"
+# pip requirement line (PEP 508); override to pin another fork or version.
+comfyui_llama_cpp_python_spec: "llama-cpp-python @ git+https://github.com/JamePeng/llama-cpp-python.git"
+comfyui_llama_cpp_pip_extra_args: "--no-cache-dir"
+# Passed to CMake when building the wheel from source.
+comfyui_llama_cpp_cmake_args: "-DGGML_CUDA=on"
+# Set false if packages are preinstalled (e.g. custom image) or non-Debian.
+comfyui_llama_cpp_install_apt_packages: true
+comfyui_llama_cpp_apt_cache_valid_time: 3600
+# libcublas packages from NVIDIA/CUDA apt repo; adjust CUDA major.minor to match comfyui_cuda_home.
+comfyui_llama_cpp_apt_packages:
+  - libcublas-12-9
+  - libcublas-dev-12-9
+  - cmake
+  - build-essential
+  - python3-dev
+  - git
+# If true, fail when libcublas is not found under comfyui_cuda_home (optional sanity check).
+comfyui_llama_cpp_assert_cuda_libs: false
+# Single path checked when comfyui_llama_cpp_assert_cuda_libs is true (tweak if your layout differs).
+comfyui_llama_cpp_cuda_libcublas_check_path: "{{ comfyui_cuda_home }}/lib64/libcublas.so.12"
+
+# Environment for pip/CMake (CUDA + CMAKE_ARGS). Override in playbook to extend.
+comfyui_llama_cpp_build_environment:
+  CMAKE_ARGS: "{{ comfyui_llama_cpp_cmake_args }}"
+  CUDA_PATH: "{{ comfyui_cuda_home }}"
+  CUDA_TOOLKIT_ROOT_DIR: "{{ comfyui_cuda_home }}"
+  CUDACXX: "{{ comfyui_cuda_home }}/bin/nvcc"
+  LD_LIBRARY_PATH: >-
+    {{ comfyui_cuda_home }}/lib64:{{ lookup('env', 'LD_LIBRARY_PATH', default='') }}

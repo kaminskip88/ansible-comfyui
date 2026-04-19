@@ -1,0 +1,33 @@
+- name: "Install custom nodes {{ _node }}"
+  ansible.builtin.git:
+    repo: "https://github.com/{{ _node }}"
+    dest: "{{ comfyui_dir }}/custom_nodes/{{ _dir }}"
+    recursive: true
+    # Avoid non-idempotent "changed" on every run when submodules move (Molecule idempotence).
+    track_submodules: false
+    update: true
+  environment:
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: safe.directory
+    GIT_CONFIG_VALUE_0: "{{ comfyui_dir }}/custom_nodes/{{ _dir }}"
+  tags:
+    - comfyui
+    - comfyui_nodes
+
+- name: "Check custom node requirements.txt  {{ _node }}"
+  ansible.builtin.stat:
+    path: "{{ comfyui_dir }}/custom_nodes/{{ _dir }}/requirements.txt"
+  register: _node_requirements
+  tags:
+    - comfyui
+    - comfyui_nodes
+
+- name: "Install custom node requirements when present {{ _node }}"
+  ansible.builtin.pip:
+    requirements: "{{ _node_requirements.stat.path }}"
+    extra_args: --no-cache-dir
+  when:
+    - _node_requirements.stat.exists
+  tags:
+    - comfyui
+    - comfyui_nodes
